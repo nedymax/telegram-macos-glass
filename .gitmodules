@@ -7,7 +7,7 @@ url=git@github.com:telegramdesktop/libtgvoip
 	branch = master
 [submodule "submodules/telegram-ios"]
 	path = submodules/telegram-ios
-url=git@gitlab.com:peter-iakovlev/telegram-ios.git
+url=https://github.com/TelegramMessenger/Telegram-iOS
 [submodule "submodules/tgcalls"]
 	path = submodules/tgcalls
 	url = git@github.com:TelegramMessenger/tgcalls.git
@@ -35,9 +35,6 @@ url=git@github.com:TelegramMessenger/libprisma.git
 [submodule "submodules/tinyasr"]
 	path = submodules/tinyasr
 	url = git@github.com:dkaraush/tinyasr.git
-[submodule "packages/Loom"]
-	path = packages/Loom
-	url = git@github.com:TelegramMessenger/Loom.git
 [submodule "tools/agent-harness"]
 	path = tools/agent-harness
 	url = git@github.com:TelegramMessenger/Dictator.git

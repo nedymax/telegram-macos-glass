@@ -14,6 +14,7 @@
 # Safe to re-run: every step is idempotent.
 #
 set -euo pipefail
+defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidatation -bool YES
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." >/dev/null && pwd)"
