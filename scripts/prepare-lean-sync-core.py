@@ -56,5 +56,8 @@ def lean_toolchain():
 
 
 if __name__ == "__main__":
+    if os.environ.get("REUSE_LEAN") == "true" and (GENERATOR.parent / "SwiftPMGenerated/src").is_dir():
+        print("Lean sources restored from cache, skipping generation")
+        raise SystemExit(0)
     environment = dict(os.environ, LEAN_TOOLCHAIN=str(lean_toolchain()))
     subprocess.run(["/bin/bash", str(GENERATOR)], env=environment, check=True)

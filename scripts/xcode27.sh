@@ -100,6 +100,10 @@ restore_deployment_target() {
     ' "$2" <<< "$head" || fail "restore by hand: $1"
 }
 
+point_at_single_package() {
+    perl -pi -e 's#"../../submodules/telegram-ios/submodules/SSignalKit"#"../SSignalKit"#; s#"../RingBuffer"#"../../../../packages/RingBuffer"#' "$2"
+}
+
 relax_telegram_core_warnings() {
     perl -0pi -e 's/"-warnings-as-errors"/"-no-warnings-as-errors"/' "$2"
     if ! grep -q -- '"-no-warnings-as-errors"' "$2"; then
@@ -148,6 +152,8 @@ apply() {
         update raise_deployment_target "$path"
     done
     update relax_telegram_core_warnings "$TELEGRAM_CORE_MANIFEST"
+    update point_at_single_package submodules/telegram-ios/submodules/ManagedFile/Package.swift
+    update point_at_single_package submodules/telegram-ios/submodules/MediaPlayer/Package.swift
     for path in "${SHADER_MANIFESTS[@]}"; do
         update remove_shader_resources "$path"
     done
