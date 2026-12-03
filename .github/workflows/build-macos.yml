@@ -103,6 +103,7 @@ jobs:
           XCODE_HASH="$(xcodebuild -version | shasum -a 256 | cut -d' ' -f1)"
           echo "frameworks=frameworks-$XCODE_HASH-$SUBMODULES-" >> "$GITHUB_OUTPUT"
           echo "xcode=$XCODE_HASH" >> "$GITHUB_OUTPUT"
+          echo "lean=lean-$(git rev-parse HEAD:submodules/telegram-ios)" >> "$GITHUB_OUTPUT"
           echo "cas=compilation-cache-$XCODE_HASH-" >> "$GITHUB_OUTPUT"
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           MANIFESTS="$(git ls-files -z '*Package.swift' '*Package.resolved' | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
@@ -122,11 +123,43 @@ jobs:
             ${{ steps.keys.outputs.frameworks }}
             frameworks-${{ steps.keys.outputs.xcode }}-
 
+      - name: Restore Lean sources
+        id: restore-lean
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            submodules/telegram-ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated
+            submodules/telegram-ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated
+          key: ${{ steps.keys.outputs.lean }}
+
+      - name: Reassemble the Nova engine
+        continue-on-error: true
+        run: |
+          BUILD="$PWD/core-xprojects/nova-engine/build"
+          PACKAGE=third-party/widget-sandbox/packages/nova-engine
+          if [ -s "$BUILD/libnova_embed_ffi.a" ] && [ -d "$BUILD/headers" ] && [ -d "$PACKAGE" ]; then
+            rm -rf "$PACKAGE/NovaEngineFFI.xcframework"
+            xcodebuild -create-xcframework -library "$BUILD/libnova_embed_ffi.a" -headers "$BUILD/headers" -output "$PACKAGE/NovaEngineFFI.xcframework"
+            cd "$PACKAGE"
+            find NovaEngineFFI.xcframework -type f | LC_ALL=C sort | xargs shasum -a 256 > manifest.sha256
+            echo "restored from cache" > BUILD_INFO
+          fi
+
       - name: Build native frameworks
         id: frameworks
         env:
+          REUSE_LEAN: ${{ steps.restore-lean.outputs.cache-hit }}
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: sh scripts/configure_frameworks.sh
+
+      - name: Save Lean sources
+        if: steps.frameworks.conclusion == 'success' && steps.restore-lean.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            submodules/telegram-ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated
+            submodules/telegram-ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated
+          key: ${{ steps.keys.outputs.lean }}
 
       - name: Native framework stamps
         id: stamps
@@ -169,6 +202,27 @@ jobs:
         id: build-app
         run: |
           set -o pipefail
+          df -h /
+          : > xcodebuild.log
+          (
+            for MINUTE in $(seq 30); do
+              sleep 60
+              pgrep -x xcodebuild >/dev/null || exit 0
+              if grep -q 'Resolved source packages' xcodebuild.log; then
+                echo "Packages resolved within $MINUTE min"
+                exit 0
+              fi
+              echo "Still resolving packages after $MINUTE min"
+              ps -Aceo rss,%cpu,etime,comm -m | head -6 || true
+              sysctl vm.swapusage || true
+              if [ "$MINUTE" = 10 ] || [ "$MINUTE" = 30 ]; then
+                sudo sample xcodebuild 5 -mayDie -file "resolve-sample-$MINUTE.txt" >/dev/null 2>&1 || true
+                head -150 "resolve-sample-$MINUTE.txt" || true
+              fi
+            done
+            echo "::error::Package resolution did not finish in 30 minutes"
+            pkill -9 -x xcodebuild || true
+          ) &
           xcodebuild \
             -workspace Telegram-Mac.xcworkspace \
             -scheme Telegram \
@@ -190,6 +244,13 @@ jobs:
         with:
           path: build/DerivedData/CompilationCache.noindex
           key: ${{ steps.keys.outputs.cas }}${{ steps.keys.outputs.head }}
+
+      - name: Save partial compilation cache
+        if: failure() && steps.build-app.conclusion == 'failure'
+        uses: actions/cache/save@v4
+        with:
+          path: build/DerivedData/CompilationCache.noindex
+          key: ${{ steps.keys.outputs.cas }}${{ steps.keys.outputs.head }}-partial-${{ github.run_id }}
 
       - name: Save package graph
         if: always() && steps.build-app.conclusion != 'skipped' && steps.restore-spm.outputs.cache-hit != 'true'
