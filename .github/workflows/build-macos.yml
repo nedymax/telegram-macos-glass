@@ -15,12 +15,44 @@ on:
         description: Branch or commit to build instead of the dispatched ref, so it reuses this branch's caches
         type: string
         default: ''
+      export_native:
+        description: Only hand over the cached native libraries
+        type: boolean
+        default: false
   push:
     branches:
       - 'feature/**'
 
 jobs:
+  export:
+    if: ${{ inputs.export_native }}
+    runs-on: macos-26
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            core-xprojects/*/build
+            packages/WalletEngine/wallet_engineFFI.xcframework
+            submodules/telegram-ios/submodules/MTProtoRustEngine/MTProtoEngineFFI.xcframework
+          key: frameworks-694b44731d0b415c5b11d844151e466d7f5e200a95627efda377f232f1a6ab77-e379b9013fa1759b128daa64e4c89c593b05275c7ff13e2ee635637fc756ce6e-a879eda7555d982008d09ecf846053b1df1f17573d173f6fe58caf8dbaf91001
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            submodules/telegram-ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated
+            submodules/telegram-ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated
+          key: lean-b919624ae54abe93270a0b53074563f5f507295e
+          fail-on-cache-miss: true
+      - run: tar czf native.tgz core-xprojects packages submodules && ls -la native.tgz
+      - uses: actions/upload-artifact@v5
+        with:
+          name: native-libraries
+          path: native.tgz
+          compression-level: 0
+          retention-days: 3
+
   build:
+    if: ${{ !inputs.export_native }}
     name: Build (Xcode ${{ matrix.xcode }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
