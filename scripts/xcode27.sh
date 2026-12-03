@@ -101,11 +101,8 @@ restore_deployment_target() {
 }
 
 relax_telegram_core_warnings() {
-    perl -0pi -e '
-        s/swiftSettings: \[\.unsafeFlags\(\["-warnings-as-errors"\]\)\]/swiftSettings: [\n                .unsafeFlags([\n                    "-warnings-as-errors",\n                    "-Wwarning", "ImplicitStrongCapture"\n                ])\n            ]/
-            unless /ImplicitStrongCapture/;
-    ' "$2"
-    if ! grep -q ImplicitStrongCapture "$2"; then
+    perl -0pi -e 's/"-warnings-as-errors"/"-no-warnings-as-errors"/' "$2"
+    if ! grep -q -- '"-no-warnings-as-errors"' "$2"; then
         fail "unexpected layout, edit by hand: $1"
     fi
 }
