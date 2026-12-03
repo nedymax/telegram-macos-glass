@@ -2,6 +2,7 @@
 
 set -euo pipefail
 set -x
+if [ -z "${CLEAN_ENGINE_ENV:-}" ]; then exec env -i CLEAN_ENGINE_ENV=1 HOME="$HOME" USER="${USER:-}" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" DEVELOPER_DIR="${DEVELOPER_DIR:-}" sh "$0" "$@"; fi
 
 SOURCE_DIR="${1:-}"
 BUILD_DIR="${2:-}"
